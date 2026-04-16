@@ -3,7 +3,8 @@
  * Columns (Row 1): id | title | description | price | validTill | active
  */
 const SHEET_NAME = "Sheet1"; // change if needed
-const SECRET = "CHANGE_THIS_SECRET"; // set your own secret
+// Store your secret via: Apps Script > Project Settings > Script Properties > Add "OFFERS_API_SECRET"
+const SECRET = PropertiesService.getScriptProperties().getProperty("OFFERS_API_SECRET") || "";
 
 function doGet(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
