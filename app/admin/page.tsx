@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { LogIn, LogOut, RefreshCcw, Plus, Pencil, Trash2, ShieldCheck } from "lucide-react";
+import { LogIn, LogOut, RefreshCcw, Plus, Pencil, Trash2, ShieldCheck, ImagePlus, Image as ImageIcon, X } from "lucide-react";
 import Link from "next/link";
 
 type Offer = {
@@ -12,6 +12,12 @@ type Offer = {
   price?: string;
   validTill?: string;
   active?: string | boolean;
+};
+
+type GalleryPhoto = {
+  id: string;
+  url: string;
+  caption: string;
 };
 
 function normalizeOffer(o: any): Offer {
@@ -36,6 +42,14 @@ export default function AdminPage() {
     []
   );
   const [form, setForm] = useState<Offer>(emptyForm);
+
+  const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const emptyPhotoForm: GalleryPhoto = useMemo(
+    () => ({ id: "", url: "", caption: "" }),
+    []
+  );
+  const [photoForm, setPhotoForm] = useState<GalleryPhoto>(emptyPhotoForm);
 
   const offersGetUrl = process.env.NEXT_PUBLIC_OFFERS_API_URL;
 
@@ -67,6 +81,7 @@ export default function AdminPage() {
     if (r.ok) {
       setAuthed(true);
       await loadOffers();
+      await loadPhotos();
     } else {
       alert("Wrong password macha 😅");
     }
@@ -93,6 +108,35 @@ export default function AdminPage() {
     await loadOffers();
   }
 
+  async function loadPhotos() {
+    setGalleryLoading(true);
+    try {
+      const res = await fetch("/api/admin/gallery");
+      const j = await res.json();
+      if (j.ok) setPhotos(j.photos || []);
+    } catch {
+      alert("Failed to load gallery photos");
+    } finally {
+      setGalleryLoading(false);
+    }
+  }
+
+  async function savePhoto(action: "add" | "update" | "delete") {
+    const r = await fetch("/api/admin/gallery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, payload: photoForm }),
+    });
+    const j = await r.json().catch(() => ({ ok: false, message: "Invalid response" }));
+
+    if (!j.ok) {
+      alert(j.message || "Something went wrong");
+      return;
+    }
+    setPhotoForm(emptyPhotoForm);
+    await loadPhotos();
+  }
+
   return (
     <main className="min-h-screen bg-white text-gray-950">
       <div className="mx-auto max-w-4xl px-4 py-10">
@@ -103,7 +147,7 @@ export default function AdminPage() {
             </div>
             <div>
               <div className="text-xs text-gray-500">Sky Tech • Admin</div>
-              <h1 className="text-3xl font-bold">Offers Manager</h1>
+              <h1 className="text-3xl font-bold">Admin Panel</h1>
             </div>
           </div>
           <Link href="/" className="text-sm underline">← Back to website</Link>
@@ -146,7 +190,9 @@ export default function AdminPage() {
               </motion.button>
             </div>
 
-            <div className="mt-6 grid lg:grid-cols-2 gap-4">
+            {/* ── Offers Section ── */}
+            <h2 className="mt-8 text-xl font-bold">Offers Manager</h2>
+            <div className="mt-4 grid lg:grid-cols-2 gap-4">
               <div className="rounded-[2rem] border p-7">
                 <div className="font-semibold text-lg">Offer Details</div>
                 <div className="mt-4 grid gap-3">
@@ -210,6 +256,91 @@ export default function AdminPage() {
                         <div className="text-xs text-gray-500 mt-2">
                           ID: {o.id} {o.price ? `• ₹${o.price}` : ""} {o.validTill ? `• till ${o.validTill}` : ""}
                         </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* ── Gallery Photos Section ── */}
+            <h2 className="mt-10 text-xl font-bold flex items-center gap-2">
+              <ImageIcon size={22} /> Gallery Photos
+            </h2>
+            <div className="mt-4 grid lg:grid-cols-2 gap-4">
+              <div className="rounded-[2rem] border p-7">
+                <div className="font-semibold text-lg">Photo Details</div>
+                <div className="mt-4 grid gap-3">
+                  <input className="border rounded-2xl px-4 py-3" placeholder="id (auto-generated if empty)"
+                    value={photoForm.id} onChange={(e) => setPhotoForm({ ...photoForm, id: e.target.value })} />
+                  <input className="border rounded-2xl px-4 py-3" placeholder="Image URL"
+                    value={photoForm.url} onChange={(e) => setPhotoForm({ ...photoForm, url: e.target.value })} />
+                  <input className="border rounded-2xl px-4 py-3" placeholder="Caption (optional)"
+                    value={photoForm.caption} onChange={(e) => setPhotoForm({ ...photoForm, caption: e.target.value })} />
+
+                  {photoForm.url && (
+                    <div className="rounded-2xl border overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photoForm.url} alt="Preview" className="w-full h-40 object-cover" />
+                    </div>
+                  )}
+
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    <motion.button whileTap={{ scale: 0.98 }}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-black text-white font-semibold"
+                      onClick={() => savePhoto("add")}>
+                      <ImagePlus size={16} /> Add Photo
+                    </motion.button>
+                    <motion.button whileTap={{ scale: 0.98 }}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border hover:bg-gray-50 font-semibold"
+                      onClick={() => savePhoto("update")}>
+                      <Pencil size={16} /> Update
+                    </motion.button>
+                    <motion.button whileTap={{ scale: 0.98 }}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border hover:bg-gray-50 font-semibold"
+                      onClick={() => savePhoto("delete")}>
+                      <Trash2 size={16} /> Delete
+                    </motion.button>
+                  </div>
+
+                  <div className="text-xs text-gray-500">
+                    Paste any image URL • Delete/Update needs correct <b>id</b>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-[2rem] border p-7">
+                <div className="flex items-center justify-between">
+                  <div className="font-semibold text-lg">Gallery ({photos.length})</div>
+                  <motion.button whileTap={{ scale: 0.98 }}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-sm hover:bg-gray-50"
+                    onClick={loadPhotos}>
+                    <RefreshCcw size={14} /> {galleryLoading ? "Loading..." : "Refresh"}
+                  </motion.button>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  {photos.length === 0 ? (
+                    <div className="col-span-2 text-sm text-gray-600">
+                      {galleryLoading ? "Loading..." : "No photos yet"}
+                    </div>
+                  ) : (
+                    photos.map((p) => (
+                      <button
+                        key={p.id}
+                        className="group relative rounded-2xl border overflow-hidden hover:ring-2 hover:ring-black/10"
+                        onClick={() => setPhotoForm({ ...p })}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt={p.caption || "Gallery"} className="w-full h-28 object-cover" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                        <div className="absolute bottom-0 left-0 right-0 p-2 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity truncate">
+                          {p.caption || p.id}
+                        </div>
+                        <motion.div whileTap={{ scale: 0.9 }}
+                          className="absolute top-1 right-1 bg-white/80 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={(e) => { e.stopPropagation(); setPhotoForm({ ...p }); savePhoto("delete"); }}>
+                          <X size={12} />
+                        </motion.div>
                       </button>
                     ))
                   )}
