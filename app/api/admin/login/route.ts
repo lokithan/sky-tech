@@ -6,7 +6,13 @@ function sign(value: string, secret: string) {
 }
 
 export async function POST(req: Request) {
-  const { password } = await req.json();
+  let password: string;
+  try {
+    const body = await req.json();
+    password = typeof body.password === "string" ? body.password : "";
+  } catch {
+    return NextResponse.json({ ok: false, message: "Invalid JSON" }, { status: 400 });
+  }
 
   const adminPass = process.env.ADMIN_PASSWORD;
   const sessionSecret = process.env.SESSION_SECRET;
